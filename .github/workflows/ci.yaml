@@ -57,10 +57,10 @@ jobs:
     steps:
       - name: Solicitar deploy do commit testado
         env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.SECRET_RENDER }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "Configure o secret RENDER_DEPLOY_HOOK_URL no repositório."
+            echo "Configure o secret SECRET_RENDER no repositório."
             exit 1
           fi
 
