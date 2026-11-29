@@ -1,0 +1,36 @@
+name: Verificar aplicação do Docker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v6
+
+      - name: Construir imagem 
+        run: docker build -t devops-helloworld .
+
+      - name: Iniciar aplicação
+        run: docker run -d --name app -p 8080:3000 devops-helloworld
+
+      - name: Verificar resposta 
+        run: |
+          resposta=$(curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8080)
+          echo "$resposta"
+          test "$resposta" = "Hello World!"
+
+      - name: Mostrar logs de falha
+        if: failure()
+        run: docker logs app
