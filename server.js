@@ -4,7 +4,9 @@ const porta = Number(process.env.PORT || 3000);
 
 const servidor = http.createServer((requisicao, resposta) => {
   resposta.writeHead(200, {
-    'Content-Type': 'text/plain; charset=utf-8'
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Commit-Sha': process.env.RENDER_GIT_COMMIT || 'local'
   });
   resposta.end('Hello World!');
 });

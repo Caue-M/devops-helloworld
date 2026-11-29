@@ -1,4 +1,4 @@
-name: Verificar aplicação do Docker
+name: Build, teste e deploy no Render
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
         run: docker build -t devops-helloworld .
 
       - name: Iniciar aplicação
-        run: docker run -d --name app -p 8080:3000 devops-helloworld
+        run: docker run -d --name app -p 8080:3000 --env RENDER_GIT_COMMIT="$GITHUB_SHA" devops-helloworld
 
       - name: Verificar resposta
         run: |
@@ -38,3 +38,62 @@ jobs:
       - name: Mostrar logs de falha
         if: failure()
         run: docker logs app
+
+  deploy:
+    name: Publicar no Render
+    needs: verificar
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: render-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://devops-helloworld.onrender.com
+    env:
+      APP_URL: https://devops-helloworld.onrender.com
+
+    steps:
+      - name: Solicitar deploy do commit testado
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Configure o secret RENDER_DEPLOY_HOOK_URL no repositório."
+            exit 1
+          fi
+
+          curl --fail --silent --show-error \
+            --connect-timeout 10 --max-time 30 \
+            --request POST \
+            --output /dev/null \
+            "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}"
+
+      - name: Aguardar e verificar a aplicação publicada
+        run: |
+          headers=$(mktemp)
+          body=$(mktemp)
+          trap 'rm -f "$headers" "$body"' EXIT
+          limite=$((SECONDS + 420))
+
+          while (( SECONDS < limite )); do
+            if curl --fail --silent --show-error \
+              --connect-timeout 3 --max-time 5 \
+              --dump-header "$headers" --output "$body" \
+              "$APP_URL"; then
+              commit=$(awk 'tolower($1) == "x-commit-sha:" { print $2 }' "$headers" | tr -d '\r')
+
+              if [ "$commit" = "$GITHUB_SHA" ] && [ "$(cat "$body")" = "Hello World!" ]; then
+                echo "Deploy confirmado: $GITHUB_SHA"
+                echo "Aplicação disponível em $APP_URL"
+                exit 0
+              fi
+            fi
+
+            echo "Aguardando a publicação do commit testado..."
+            sleep 5
+          done
+
+          echo "O commit esperado não ficou disponível dentro de 7 minutos. Consulte os logs do Render."
+          exit 1
