@@ -55,12 +55,12 @@ jobs:
       APP_URL: https://devops-helloworld.onrender.com
 
     steps:
-      - name: Solicitar deploy do commit testado
+      - name: Solicitar deploy do commit 
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.SECRET_RENDER }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "Configure o secret SECRET_RENDER no repositório."
+            echo "erro no secret render"
             exit 1
           fi
 
@@ -70,7 +70,7 @@ jobs:
             --output /dev/null \
             "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}"
 
-      - name: Aguardar e verificar a aplicação publicada
+      - name: Verificar a aplicação 
         run: |
           headers=$(mktemp)
           body=$(mktemp)
@@ -85,15 +85,15 @@ jobs:
               commit=$(awk 'tolower($1) == "x-commit-sha:" { print $2 }' "$headers" | tr -d '\r')
 
               if [ "$commit" = "$GITHUB_SHA" ] && [ "$(cat "$body")" = "Hello World!" ]; then
-                echo "Deploy confirmado: $GITHUB_SHA"
+                echo "Deploy ok"
                 echo "Aplicação disponível em $APP_URL"
                 exit 0
               fi
             fi
 
-            echo "Aguardando a publicação do commit testado..."
+            echo "Aguardando a publicação"
             sleep 5
           done
 
-          echo "O commit esperado não ficou disponível dentro de 7 minutos. Consulte os logs do Render."
+          echo "Commit não disponível"
           exit 1
